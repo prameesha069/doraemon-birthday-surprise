@@ -1,0 +1,86 @@
+'use strict';
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches,C=['#C6A15B','#E9D5A3','#F6F0E5','#168BD2','#fff'];
+$$('[data-d]').forEach(e=>e.style.animationDelay=e.dataset.d+'s');
+/* ---- audio (generated, no files; starts only after a click) ---- */
+let AC,master,muted=false;
+function audio(){if(AC){AC.resume();return}try{AC=new(window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=.6;master.connect(AC.destination);AC.resume()}catch(e){}}
+function note(f,d,v){if(!AC||AC.state!=='running')return;const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v,t+.03);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(master);o.start(t);o.stop(t+d)}
+let dr;function drone(on){if(!AC)return;if(on&&!dr){const o=AC.createOscillator(),o2=AC.createOscillator(),g=AC.createGain(),f=AC.createBiquadFilter();o.type='sawtooth';o.frequency.value=55;o2.type='sine';o2.frequency.value=58;f.frequency.value=180;g.gain.value=.04;o.connect(f);o2.connect(f);f.connect(g);g.connect(master);o.start();o2.start();dr={o,o2,g}}else if(!on&&dr){const d=dr;dr=null;d.g.gain.setTargetAtTime(0,AC.currentTime,.5);setTimeout(()=>{d.o.stop();d.o2.stop()},3000)}}
+function key(f,t,d,v){const o=AC.createOscillator(),o2=AC.createOscillator(),g=AC.createGain(),g2=AC.createGain();o.type='triangle';o.frequency.value=f;o2.type='sine';o2.frequency.value=f*2;g2.gain.value=.25;g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v,t+.015);g.gain.exponentialRampToValueAtTime(v*.3,t+.3);g.gain.exponentialRampToValueAtTime(.0001,t+d+1.3);o.connect(g);o2.connect(g2);g2.connect(g);g.connect(master);o.start(t);o2.start(t);o.stop(t+d+1.4);o2.stop(t+d+1.4)}
+function noise(d,v){if(!AC)return;const n=AC.sampleRate*d|0,b=AC.createBuffer(1,n,AC.sampleRate),a=b.getChannelData(0);for(let i=0;i<n;i++)a[i]=(Math.random()*2-1)*(1-i/n);const s=AC.createBufferSource(),g=AC.createGain();s.buffer=b;g.gain.value=v;s.connect(g);g.connect(master);s.start()}
+let bT;function beat(on){clearInterval(bT);if(on)bT=setInterval(()=>{note(62,.3,.3);setTimeout(()=>note(52,.35,.25),200)},950)}
+function tone(f,d,v,ty){if(!AC||AC.state!=='running')return;const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain(),fl=AC.createBiquadFilter();o.type=ty;o.frequency.value=f;fl.frequency.value=400;g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(fl);fl.connect(g);g.connect(master);o.start(t);o.stop(t+d)}
+let al;function alarm(on){if(!AC)return;if(on&&!al){const o=AC.createOscillator(),l=AC.createOscillator(),lg=AC.createGain(),f=AC.createBiquadFilter(),g=AC.createGain();o.type='sawtooth';o.frequency.value=720;l.frequency.value=.7;lg.gain.value=170;l.connect(lg);lg.connect(o.frequency);f.type='lowpass';f.frequency.value=1500;g.gain.value=.03;o.connect(f);f.connect(g);g.connect(master);o.start();l.start();let k=0;const p=setInterval(()=>tone([55,55,55,62,55,55,58,52][k++%8],.2,.2,'sawtooth'),240);al={o,l,g,p}}else if(!on&&al){const a=al;al=null;clearInterval(a.p);a.g.gain.setTargetAtTime(0,AC.currentTime,.15);setTimeout(()=>{a.o.stop();a.l.stop()},1200)}}
+const alv=v=>{if(al)al.g.gain.setTargetAtTime(v,AC.currentTime,.3)};
+let pT,pOn=false;function piano(on){clearTimeout(pT);pOn=false;if(!on||!AC)return;pOn=true;const bt=.85,G4=392,A4=440,B4=493.9,C5=523.3,D5=587.3,E5=659.3,F5=698.5,G5=784,
+ph=[[[G4,.75],[G4,.25],[A4,1],[G4,1],[C5,1],[B4,2]],[[G4,.75],[G4,.25],[A4,1],[G4,1],[D5,1],[C5,2]],[[G4,.75],[G4,.25],[G5,1],[E5,1],[C5,1],[B4,1],[A4,1]],[[F5,.75],[F5,.25],[E5,1],[C5,1],[D5,1],[C5,2]]],bs=[130.8,98,130.8,174.6];
+let t=AC.currentTime+.4;ph.forEach((p,i)=>{key(bs[i],t,3*bt,.09);key(bs[i]*1.5,t+3*bt,3*bt,.07);p.forEach(([f,b])=>{key(f,t,b*bt,.12);t+=b*bt})});pT=setTimeout(()=>piano(true),(t-AC.currentTime+3)*1000)}
+const good=()=>{note(660,.25,.15);setTimeout(()=>note(880,.35,.15),120)},bad=()=>note(160,.3,.15);
+$('#mute').onclick=e=>{muted=!muted;if(master)master.gain.value=muted?0:.6;e.currentTarget.textContent=muted?'♪ Off':'♪ On';e.currentTarget.setAttribute('aria-pressed',muted)};
+/* ---- particles ---- */
+const cv=$('#fx'),cx=cv.getContext('2d');let W,H,P=[],fwT;const ST=Array.from({length:70},()=>({x:Math.random(),y:Math.random(),r:Math.random()*1.4+.3,p:Math.random()*6}));
+function rs(){const d=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;cx.setTransform(d,0,0,d,0,0)}rs();addEventListener('resize',rs);
+function confetti(n=120,x=W/2,y=H*.4){if(RM)n=n/4|0;for(let i=0;i<n;i++)P.push({x,y,vx:(Math.random()-.5)*14,vy:-Math.random()*13-2,g:.28,l:0,m:140+Math.random()*80,c:C[i%5],w:4+Math.random()*5,t:0});P=P.slice(-1500)}
+function boom(x,y){const c=C[Math.random()*3|0];for(let i=0;i<50;i++){const a=i/50*6.283,s=2+Math.random()*4;P.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,g:.05,l:0,m:70,c,w:2,t:1})}}
+function fireworks(on){clearInterval(fwT);if(on){boom(W/2,H*.3);if(!RM)fwT=setInterval(()=>boom(Math.random()*W,Math.random()*H*.55),700)}}
+(function loop(t){cx.clearRect(0,0,W,H);cx.fillStyle='#E9D5A3';ST.forEach(s=>{cx.globalAlpha=RM?.5:.3+.5*Math.abs(Math.sin(t/900+s.p));cx.beginPath();cx.arc(s.x*W,s.y*H,s.r,0,6.283);cx.fill()});
+P=P.filter(p=>{p.l++;p.vy+=p.g;p.x+=p.vx;p.y+=p.vy;p.vx*=.99;cx.globalAlpha=Math.max(0,1-p.l/p.m);cx.fillStyle=p.c;p.t?(cx.beginPath(),cx.arc(p.x,p.y,p.w,0,6.283),cx.fill()):cx.fillRect(p.x,p.y,p.w,p.w*.6);return p.l<p.m&&p.y<H+20});cx.globalAlpha=1;requestAnimationFrame(loop)})(0);
+/* ---- scene routing ---- */
+let cur='gate';
+const init={sys:runSys,wait:runWait,reveal:()=>{drone(false);piano(true);fireworks(true);confetti(200)},quiz:showQ,finale:runFin,pocket:()=>setTimeout(()=>cameo('nob','Doraemooon! Can I borrow a gadget?','r'),900),cake:()=>setTimeout(()=>cameo('dora',"Make a big wish. I'll guard the dorayaki.",'l'),900),flowers:()=>setTimeout(()=>cameo('dora','Special delivery from my pocket, for Trishna!','l',4200),900)};
+function go(id){const a=$('#'+cur),b=$('#'+id);a.classList.remove('on');cur=id;setTimeout(()=>{a.hidden=true;b.hidden=false;b.scrollTop=0;requestAnimationFrame(()=>b.classList.add('on'));fireworks(false);(init[id]||(()=>{}))()},RM?0:600)}
+$$('[data-go]').forEach(b=>b.addEventListener('click',()=>{good();go(b.dataset.go)}));
+function cameo(who,txt,side,ms){const e=document.createElement('div');e.className='cam '+(side||'l');e.setAttribute('role','status');e.innerHTML=`<svg viewBox="0 0 100 100" aria-hidden="true"><use href="#${who}"/></svg><p>${txt}</p>`;document.body.append(e);requestAnimationFrame(()=>requestAnimationFrame(()=>e.classList.add('in')));setTimeout(()=>{e.classList.remove('in');setTimeout(()=>e.remove(),800)},ms||3800)}
+/* ---- 1. gate + fake system ---- */
+let started=false;function start(){if(started)return;started=true;audio();drone(true);{const m=document.querySelector('meta[name=theme-color]');if(m)m.content='#08090D'}$('#mute').hidden=false;go('sys')}
+$('#open').onclick=start;$('#ignore').onclick=()=>{$('#gmsg').textContent='Ignoring is not available. The transmission has already noticed you.';setTimeout(start,1800)};
+const SYS=[['[UNKNOWN SIGNAL DETECTED]',900,'r'],['[INCOMING CONNECTION... SOURCE HIDDEN]',800,'r'],['[TRACE FAILED. TRACE FAILED. TRACE FAILED.]',900,'r'],['[SOMEONE IS ON THE OTHER END]',1400,'r'],['[DO NOT CLOSE THIS WINDOW]',1200,'r'],['[IT KNOWS YOU OPENED THIS]',2000,'r'],['[IDENTITY VERIFICATION INITIATED...]',1100,'r'],['[YOU WERE NOT SUPPOSED TO OPEN THIS]',1600,'r'],['[SIGNAL LOST]',300,'r'],['[...wait.]',1500,'r'],['[SCANNING FRIENDSHIP DATABASE...]',900,'g'],['[SEARCHING FOR CLASSIFIED MEMORIES...]',900,'g'],['Warning: Excessive levels of drama detected.',900,'g'],['[ANALYZING BEST-FRIEND BEHAVIOUR...]',800,'g'],['Friendship connection: Unbreakable.',800,'g'],['[UNUSUAL LEVELS OF CUTENESS DETECTED...]',800,'g'],['One particular human appears to be ridiculously special.',900,'g'],['[SECRET PACKAGE SUCCESSFULLY DECODED.]',900,'g']];
+async function type(el,x){for(const ch of x){el.textContent+=ch;if(!RM)await sleep(20+Math.random()*35)}}
+async function runSys(){const t=$('#term'),sc=$('#sys'),bf=$('#barf'),st=$('#stag');t.innerHTML='';t.style.visibility='';bf.style.width='0';sc.classList.add('glitch','ed');beat(true);
+for(let i=0;i<SYS.length;i++){const[x,d,m]=SYS[i];if(m=='g'&&sc.classList.contains('glitch')){sc.classList.remove('glitch');st.textContent='● SIGNAL VERIFIED';good()}
+const sp=document.createElement('span');sp.className=m;t.append(sp);bf.style.width=(i+1)/SYS.length*100+'%';
+if(m=='r'){note(90+Math.random()*40,.5,.14);await type(sp,x);t.append('\n')}else{sp.textContent=x+'\n';note(400+i*50,.15,.08)}
+if(x=='[SIGNAL LOST]'){beat(false);noise(.35,.35);note(45,1.2,.3);sc.classList.remove('ed');sc.classList.add('hit');await sleep(600);sc.classList.remove('hit');t.style.visibility='hidden';st.style.visibility='hidden';await sleep(2200);t.style.visibility='';st.style.visibility=''}
+await sleep(d)}
+beat(false);await sleep(500);go('wait')}
+/* ---- 2. suspense ---- */
+async function runWait(){const s=id=>$(id).classList.add('s'),u=id=>$(id).classList.remove('s'),c=$('#count');await sleep(800);s('#w1');await sleep(2200);s('#w2');await sleep(2200);s('#count');
+for(let i=10;i>=0;i--){c.textContent=i;c.classList.remove('pop');void c.offsetWidth;c.classList.add('pop');note(300+(10-i)*40,.3,.1);await sleep(900)}
+u('#w1');u('#w2');u('#count');s('#w3');good();await sleep(1800);$('#flash').classList.add('go');await sleep(500);go('reveal')}
+/* ---- 3. quiz ---- */
+const Q=[['Who is the most dramatic person in this friendship?',['Trishna','Votu','Both need medical attention'],2],['Who would survive longer without the other?',['Trishna, obviously','Votu, obviously','Neither. Friendship dependency detected.'],2],['If Votu disappeared for 24 hours, what would Trishna do?',['Panic','Send 57 messages','Pretend not to care but secretly investigate'],2],['Who is the official unpaid therapist?',['Trishna','Votu','Both, with zero qualifications'],2],['If we had a reality show, what would it be called?',['Two Idiots, One Friendship','Mission: Survive Each Other','The Unnecessary Drama Department'],0],["What is Votu's actual superpower?",['Annoying Trishna','Making her laugh','Appearing whenever she needs help'],2],["If Trishna gets into trouble, what is Votu's first reaction?",['Save her','Laugh first, then save her','Ask for the full story before doing anything'],1],['Who is more likely to start laughing at the worst possible moment?',['Trishna','Votu','Both simultaneously'],2],['What is the most dangerous thing about this friendship?',['Unlimited teasing','The secrets','The fact that neither can behave normally'],2],['Does Trishna agree that Votu is her forever Doraemon?',['YES, OBVIOUSLY!','NO, ABSOLUTELY NOT!'],0]];
+const NO=['Nice try. Wrong answer detected.','The system disagrees with you.','You cannot escape your Doraemon.','That answer has been rejected by the Friendship Department.','Access denied. Try again, birthday girl.'],YES=['Correct. The Friendship Department is impressed.','Obviously. Stored in the database.','Accepted. Votu has been notified, smugly.','Correct. Do not let it go to your head.','Verified. Excellent taste.'];
+let qi=0,esc=0;const CM={0:['dora','Trishna! Votu asked me to supervise this test.','l'],3:['nob','Even I would get this one right. Eventually.','r'],6:['dora','Seven down. Votu says no cheating.','l'],9:['nob','Last one! Do not let Doraemon down!','r']};
+function showQ(){const[q,o,c]=Q[qi],box=$('#opts');if(CM[qi])setTimeout(()=>cameo(...CM[qi]),800);$('#qn').textContent=`QUESTION ${qi+1} OF 10`;$('#qbar').style.width=qi*10+'%';$('#qt').textContent=q;$('#fb').textContent='';box.innerHTML='';
+o.forEach((t,i)=>{const b=document.createElement('button');b.className='opt';b.textContent=t;let n=0;const max=RM?1:qi==9?8:3;
+const dodge=()=>{if(b.disabled)return;n++;esc++;bad();$('#fb').textContent=NO[esc%NO.length];
+if(n>=max){b.disabled=true;b.classList.add('rej');b.style.transform='';b.textContent+=' (rejected)';return}
+if(!RM){const w=Math.min(innerWidth*.45,280);b.style.transform=`translate(${(Math.random()-.5)*2*w}px,${(Math.random()-.5)*180}px)`+['',' rotate(360deg)',' scale(.45)',' rotateY(180deg)'][qi%4]}};
+if(i!==c){b.addEventListener('pointerenter',dodge);b.onclick=dodge}
+else b.onclick=()=>{$$('.opt').forEach(x=>x.disabled=true);b.style.transform='';b.classList.add('ok');good();const r=b.getBoundingClientRect();confetti(40,r.x+r.width/2,r.y);$('#fb').textContent=YES[qi%5];setTimeout(()=>{qi++;qi<10?showQ():qDone()},1300)};
+box.append(b)})}
+function qDone(){$('#qbar').style.width='100%';$('#opts').innerHTML='';$('#qn').textContent='ANALYSIS COMPLETE';$('#qt').textContent='FRIENDSHIP SCORE: 100%';$('#fb').textContent=`Verdict: unbreakable. Attempts to escape your Doraemon: ${esc}. All failed.`;$('#qnext').hidden=false;confetti(160)}
+/* ---- 4. pocket ---- */
+const G=[['Anywhere Door','For whenever distance gets annoying.','Distance is just a loading screen. One call and your Doraemon shows up.'],['Memory Bread','To remember all the beautiful moments.','Eat one slice and remember every laugh. Warning: also remembers the embarrassing ones.'],['Time Machine','To revisit our funniest memories.','Destination: the day we laughed at the worst possible moment. Obviously.'],['Friendship Detector','Permanently connected to Trishna.','Scanning... connection to Trishna: 100%. The device is stuck on maximum.'],['Emergency Happiness Button','For bad days.','Pressed. Sending one dramatic joke, one terrible pun and unlimited support. Delivery: instant.']];
+$('#gadgets').innerHTML=G.map((g,i)=>`<button class="g" style="--i:${i}" data-i="${i}"><b>${g[0]}</b><small>${g[1]}</small></button>`).join('');
+$('#gadgets').onclick=e=>{const b=e.target.closest('.g');if(!b||!$('#pocket').classList.contains('open'))return;$('#gmsg2').textContent=G[b.dataset.i][2];good();confetti(25,e.clientX||W/2,e.clientY||H/2)};
+$('#openpk').onclick=()=>{$('#pocket').classList.add('open');$('#openpk').hidden=true;$('#pkend').hidden=$('#pknext').hidden=false;$('#gmsg2').textContent='Tap each gadget.';good();cameo('dora','Sorry Nobita, every gadget today belongs to Trishna.','l',4200);confetti(60,W/2,H*.3)};
+/* ---- 5. cake ---- */
+const ck=$('#cakeEl');[48,84,120,156,192].forEach(x=>{const b=document.createElement('button');b.className='cn';b.style.left=x+'px';b.setAttribute('aria-label','Blow out candle');b.innerHTML='<i></i>';b.onclick=()=>out(b);ck.append(b)});
+function out(b){if(b.classList.contains('out'))return;b.classList.add('out');note(500,.2,.1);if(!$('.cn:not(.out)'))celebrate()}
+async function celebrate(){$('#wish').hidden=true;$('#ctxt').textContent='All out. Wish received. The universe heard you.';good();confetti(180);fireworks(true);setTimeout(()=>fireworks(false),3500);$('#cut').hidden=false}
+$('#wish').onclick=async()=>{for(const b of $$('.cn')){out(b);await sleep(RM?0:280)}};
+$('#cut').onclick=async()=>{$('#cut').hidden=true;ck.classList.add('cut');note(300,.5,.12);await sleep(2000);$('#ctxt').textContent='The first slice is yours. Obviously.';confetti(120);cameo('nob','Cake! Can I have the first slice?','r');$('#cknext').hidden=false};
+/* ---- 6. flowers ---- */
+{const F=[[150,70],[95,105],[205,105],[60,170],[240,170],[120,150],[180,150]];let s='<path d="M120 330Q150 250 150 70M150 330Q95 230 95 105M150 330Q205 230 205 105M140 330Q70 260 60 170M160 330Q230 260 240 170M145 330Q125 240 120 150M155 330Q175 240 180 150" stroke="#7a8a5a" stroke-width="4" fill="none"/>';
+F.forEach(([x,y],i)=>{s+=`<g transform="translate(${x} ${y})"><g class="bl" style="--i:${i}">`;for(let k=0;k<8;k++)s+=`<ellipse cx="0" cy="-17" rx="9" ry="17" transform="rotate(${k*45})" fill="#F6F0E5" stroke="#E9D5A3"/>`;s+='<circle r="8" fill="#C6A15B"/></g></g>'});
+$('#bsvg').innerHTML=s+'<path d="M105 300H195L170 345H130Z" fill="#C6A15B"/><path d="M110 306h80" stroke="#E9D5A3" stroke-width="3"/>'}
+$('#bq').onclick=()=>{if($('#bsvg').classList.contains('bloomed'))return;$('#bsvg').classList.add('bloomed');$('#bhint').textContent='Doraemon says: for you, Trishna. ♥';good();setTimeout(()=>{confetti(80);$('#acc').hidden=false},1800)};
+/* ---- 7. finale ---- */
+async function runFin(){const s=id=>$(id).classList.add('s');await sleep(1200);s('#f1');await sleep(1400);s('#f2');await sleep(2800);s('#f3');await sleep(3200);s('#f4');await sleep(3200);s('#f6');s('#f5');cameo('nob','Happy Birthday, Trishna!','r',6000);cameo('dora','Happy Birthday from your Doraemon!','l',6000);fireworks(true);confetti(220);await sleep(1500);s('#replay')}
+$('#replay').onclick=()=>location.reload();
+
+/* ---- auto-start; sound starts on first touch (browser rule) ---- */
+function unlock(){audio();$('#mute').hidden=false;if((cur==='sys'||cur==='wait')&&!dr)drone(true);if(cur==='reveal'&&!pOn)piano(true);if(AC&&AC.state==='running')['pointerdown','keydown','touchstart'].forEach(e=>removeEventListener(e,unlock))}
+['pointerdown','keydown','touchstart'].forEach(e=>addEventListener(e,unlock));
